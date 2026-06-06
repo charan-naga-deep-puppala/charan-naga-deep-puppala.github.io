@@ -359,6 +359,36 @@ if (revealCanvas) {
   window.addEventListener("pointercancel", stopDrawing);
 }
 
+/* ---------- brush button attention nudge ---------- */
+/* The reveal brush is a hidden gem; after the visitor has settled in, give the
+   button a gentle pulse so it gets noticed. Any tap on it cancels the nudge. */
+const brushAttnBtn = document.querySelector("#revealToggle");
+
+if (brushAttnBtn && powerSwitch) {
+  const ATTENTION_DELAY = 8000; // ms after entering before the brush pulses
+  let attnTimer = 0;
+  let attnUsed = false;
+
+  const stopAttention = () => {
+    attnUsed = true;
+    window.clearTimeout(attnTimer);
+    brushAttnBtn.classList.remove("attention");
+  };
+
+  const startAttention = () => {
+    attnTimer = window.setTimeout(() => {
+      if (!attnUsed) {
+        brushAttnBtn.classList.add("attention");
+      }
+    }, ATTENTION_DELAY);
+  };
+
+  // Start the countdown once the visitor flips the switch and enters the site.
+  powerSwitch.addEventListener("click", startAttention, { once: true });
+  // Discovering or using the brush cancels the nudge for good.
+  brushAttnBtn.addEventListener("click", stopAttention);
+}
+
 /* ---------- diagonal scroll drift ---------- */
 /* Scroll stays a normal vertical scroll, but past the first screen the content
    slides sideways too, so the motion reads as a diagonal (à la charles-leclerc.com). */

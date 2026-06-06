@@ -641,6 +641,33 @@ body.reveal-active .brush-cursor {
   color: var(--white);
 }
 
+/* Attention pulse: drawn after the visitor has settled in, to surface the
+   easy-to-miss reveal brush. Cancelled the moment the button is used. */
+@keyframes brush-attention {
+  0% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 8, 0, 0.55);
+  }
+  60% {
+    transform: translateY(-3px) scale(1.06);
+    box-shadow: 0 0 0 13px rgba(255, 8, 0, 0);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 8, 0, 0);
+  }
+}
+
+.reveal-toggle.attention {
+  border-color: var(--red);
+  color: var(--red);
+  animation: brush-attention 1.6s ease-out infinite;
+}
+
+.reveal-toggle.attention:hover {
+  animation: none;
+}
+
 .reveal-reset {
   display: none;
   padding: 8px 14px;
