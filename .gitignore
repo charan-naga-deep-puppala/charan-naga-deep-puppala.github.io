@@ -5,3 +5,6 @@ desktop.ini
 
 # Editor
 .vscode/
+
+# Generated files
+*.docx
