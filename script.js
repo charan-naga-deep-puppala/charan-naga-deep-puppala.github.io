@@ -662,15 +662,15 @@ if (darkToggle && lamp) {
   // ---------- wiring minigame (among-us style) ----------
   const SVGNS = "http://www.w3.org/2000/svg";
   const WIRE_COLORS = [
-    { name: "red", hex: "#ff4d4d" },
-    { name: "blue", hex: "#4d8bff" },
-    { name: "yellow", hex: "#ffd24d" },
-    { name: "pink", hex: "#ff7ad9" },
+    { name: "red", hex: "#e23535", hi: "#ff8a7a" },
+    { name: "blue", hex: "#3a74e6", hi: "#84b0ff" },
+    { name: "yellow", hex: "#e0a91e", hi: "#ffdf7a" },
+    { name: "pink", hex: "#d23bb0", hi: "#ff8ae2" },
   ];
 
   let connected = 0;
   let dragging = null; // { color, node, x0, y0 }
-  let tempLine = null;
+  let tempWire = null;
 
   const shuffle = (arr) => {
     const a = arr.slice();
@@ -681,7 +681,7 @@ if (darkToggle && lamp) {
     return a;
   };
 
-  const colorHex = (name) => WIRE_COLORS.find((c) => c.name === name).hex;
+  const colorObj = (name) => WIRE_COLORS.find((c) => c.name === name);
 
   const boardPoint = (event) => {
     const r = wiringBoard.getBoundingClientRect();
@@ -696,20 +696,44 @@ if (darkToggle && lamp) {
     return { x, y: r.top + r.height / 2 - br.top };
   };
 
-  const makeLine = (color) => {
-    const line = document.createElementNS(SVGNS, "line");
-    line.setAttribute("stroke", color);
-    line.setAttribute("stroke-width", "7");
-    line.setAttribute("stroke-linecap", "round");
-    wiringLines.appendChild(line);
-    return line;
+  // A drooping cable: horizontal tangents at each terminal, with a little sag.
+  const wirePath = (x1, y1, x2, y2) => {
+    const dx = x2 - x1;
+    const k = Math.max(38, Math.abs(dx) * 0.42);
+    const sag = 16 + Math.abs(dx) * 0.05;
+    return `M ${x1} ${y1} C ${x1 + k} ${y1 + sag} ${x2 - k} ${y2 + sag} ${x2} ${y2}`;
   };
 
-  const setLine = (line, x1, y1, x2, y2) => {
-    line.setAttribute("x1", x1);
-    line.setAttribute("y1", y1);
-    line.setAttribute("x2", x2);
-    line.setAttribute("y2", y2);
+  // Each wire is three stacked paths: a dark under-shadow, the coloured body,
+  // and a thin offset highlight that gives it a glossy, tube-like sheen.
+  const makeWire = (c) => {
+    const g = document.createElementNS(SVGNS, "g");
+    const shadow = document.createElementNS(SVGNS, "path");
+    const body = document.createElementNS(SVGNS, "path");
+    const shine = document.createElementNS(SVGNS, "path");
+    shadow.setAttribute("stroke", "rgba(0, 0, 0, 0.55)");
+    shadow.setAttribute("stroke-width", "11");
+    body.setAttribute("stroke", c.hex);
+    body.setAttribute("stroke-width", "8");
+    shine.setAttribute("stroke", c.hi);
+    shine.setAttribute("stroke-width", "2.5");
+    shine.setAttribute("stroke-opacity", "0.85");
+    [shadow, body, shine].forEach((p) => {
+      p.setAttribute("fill", "none");
+      p.setAttribute("stroke-linecap", "round");
+      g.appendChild(p);
+    });
+    wiringLines.appendChild(g);
+    g._paths = { shadow, body, shine };
+    return g;
+  };
+
+  const setWire = (g, x1, y1, x2, y2) => {
+    const d = wirePath(x1, y1, x2, y2);
+    const dHi = wirePath(x1, y1 - 2, x2, y2 - 2);
+    g._paths.shadow.setAttribute("d", d);
+    g._paths.body.setAttribute("d", d);
+    g._paths.shine.setAttribute("d", dHi);
   };
 
   const rightNodeAt = (clientX, clientY) => {
@@ -745,7 +769,7 @@ if (darkToggle && lamp) {
     const node = document.createElement("div");
     node.className = `wire-node ${side}`;
     node.style.top = `${((idx + 0.5) / count) * 100}%`;
-    node.style.background = color;
+    node.style.setProperty("--c", color);
     wiringBoard.appendChild(node);
     return node;
   };
@@ -761,7 +785,7 @@ if (darkToggle && lamp) {
     }
     connected = 0;
     dragging = null;
-    tempLine = null;
+    tempWire = null;
 
     const n = WIRE_COLORS.length;
     WIRE_COLORS.forEach((c, idx) => {
@@ -782,17 +806,17 @@ if (darkToggle && lamp) {
     event.preventDefault();
     const tip = nodeTip(node);
     dragging = { color: node.dataset.color, node, x0: tip.x, y0: tip.y };
-    tempLine = makeLine(colorHex(dragging.color));
+    tempWire = makeWire(colorObj(dragging.color));
     const p = boardPoint(event);
-    setLine(tempLine, tip.x, tip.y, p.x, p.y);
+    setWire(tempWire, tip.x, tip.y, p.x, p.y);
   });
 
   window.addEventListener("pointermove", (event) => {
-    if (!dragging || !tempLine) {
+    if (!dragging || !tempWire) {
       return;
     }
     const p = boardPoint(event);
-    setLine(tempLine, dragging.x0, dragging.y0, p.x, p.y);
+    setWire(tempWire, dragging.x0, dragging.y0, p.x, p.y);
   });
 
   window.addEventListener("pointerup", (event) => {
@@ -802,7 +826,7 @@ if (darkToggle && lamp) {
     const target = rightNodeAt(event.clientX, event.clientY);
     if (target && target.dataset.color === dragging.color) {
       const tip = nodeTip(target);
-      setLine(tempLine, dragging.x0, dragging.y0, tip.x, tip.y);
+      setWire(tempWire, dragging.x0, dragging.y0, tip.x, tip.y);
       dragging.node.dataset.done = "1";
       dragging.node.classList.add("done");
       target.dataset.done = "1";
@@ -811,11 +835,11 @@ if (darkToggle && lamp) {
       if (connected === WIRE_COLORS.length) {
         winWiring();
       }
-    } else if (tempLine) {
-      tempLine.remove();
+    } else if (tempWire) {
+      tempWire.remove();
     }
     dragging = null;
-    tempLine = null;
+    tempWire = null;
   });
 
   // ---------- you broke it ----------
